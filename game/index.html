@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordbound — Echo Tiles</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #10182e; color: #eef2ff; }
+  #app { max-width: 1020px; margin: 0 auto; padding: 22px 18px 30px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  h1 { margin: 0; font-size: 38px; letter-spacing: 1px; color: #ffd54f; }
+  h1 span { color: #8ecbff; font-size: 20px; letter-spacing: 2px; }
+  #hud { font-size: 17px; background: #1a2444; border: 1px solid #35508f; border-radius: 10px; padding: 8px 14px; }
+  #hud b { color: #ffd54f; }
+  main { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; margin-top: 16px; }
+  .panel { background: #16213f; border: 1px solid #35508f; border-radius: 14px; padding: 18px; }
+  #clue { font-size: 21px; line-height: 1.4; min-height: 58px; }
+  #clue small { display: block; color: #8ecbff; font-size: 13px; letter-spacing: 2px; margin-bottom: 6px; }
+  #slots { display: flex; gap: 8px; margin: 18px 0 6px; flex-wrap: wrap; }
+  .slot { width: 46px; height: 56px; border-bottom: 4px solid #8ecbff; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: #fff; }
+  .slot.filled { border-bottom-color: #ffd54f; }
+  #tiles { display: flex; gap: 9px; flex-wrap: wrap; margin: 20px 0 6px; }
+  .tile { width: 52px; height: 58px; font-size: 26px; font-weight: 800; border: 0; border-radius: 10px; background: #eef2ff; color: #16213f; cursor: pointer; box-shadow: 0 4px 0 #7d8db3; }
+  .tile:hover { background: #ffd54f; }
+  .tile.used { opacity: 0.28; pointer-events: none; }
+  .tile.echo { background: #ffd54f; box-shadow: 0 4px 0 #b8860b; position: relative; }
+  .tile.echo::after { content: "★ echo"; display: block; font-size: 10px; letter-spacing: 0.5px; }
+  .tile.echo.used { opacity: 0.75; pointer-events: auto; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .btn { border: 0; border-radius: 9px; padding: 11px 18px; font-size: 16px; font-weight: 700; cursor: pointer; background: #35508f; color: #fff; }
+  .btn.primary { background: #2e9e5b; }
+  .btn.warn { background: #8f5a35; }
+  .btn:hover { filter: brightness(1.15); }
+  #msg { min-height: 28px; margin-top: 14px; font-size: 17px; color: #ffd54f; }
+  #msg.bad { color: #ff8a80; }
+  #msg.good { color: #8be89b; }
+  .shake { animation: shake 0.35s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+  h2 { margin: 0 0 10px; color: #8ecbff; font-size: 20px; }
+  #howto p, #howto li { line-height: 1.45; font-size: 15.5px; }
+  #howto ul { padding-left: 20px; margin: 8px 0; }
+  .twist { background: #241d08; border: 1px solid #b8860b; border-radius: 10px; padding: 10px 12px; }
+  #overlay { display: none; position: fixed; inset: 0; background: rgba(5,10,25,0.78); align-items: center; justify-content: center; }
+  #overlay.show { display: flex; }
+  #card { background: #16213f; border: 2px solid #ffd54f; border-radius: 16px; padding: 30px 38px; text-align: center; max-width: 460px; }
+  #card h2 { font-size: 34px; color: #ffd54f; }
+  #card p { font-size: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>WORDBOUND <span>ECHO TILES</span></h1>
+    <div id="hud">Round <b id="round">1/5</b> · Score <b id="score">0</b> · Time <b id="time">120</b>s</div>
+  </header>
+  <main>
+    <section class="panel" id="board">
+      <div id="clue"><small>CLUE</small><span id="clueText"></span></div>
+      <div id="slots"></div>
+      <div id="tiles"></div>
+      <div class="row">
+        <button class="btn primary" id="submitBtn">Submit word</button>
+        <button class="btn" id="backBtn">⌫ Backspace</button>
+        <button class="btn" id="clearBtn">Clear</button>
+        <button class="btn warn" id="hintBtn">Hint (−15)</button>
+      </div>
+      <div id="msg"></div>
+    </section>
+    <aside class="panel" id="howto">
+      <h2>How to play</h2>
+      <p>Read the clue, then build the answer from the letter tiles. Finish all 5 rounds before the 120-second clock runs out.</p>
+      <div class="twist"><b>The twist — echo tiles:</b> each round hides one doubled letter. Its golden ★ tile is the only copy, but it <b>echoes</b>: click it twice to use the letter twice. Every other tile works once, and two decoy tiles do not belong at all.</div>
+      <ul>
+        <li><b>Mouse:</b> click tiles to build, buttons to submit, clear or take a hint.</li>
+        <li><b>Keyboard:</b> type letters, Backspace removes one, Enter submits.</li>
+        <li><b>Scoring:</b> +100 per word, +2 per second left at the end. Wrong guesses cost 10, hints cost 15.</li>
+        <li><b>Win:</b> solve round 5 and the vault opens with your final score.</li>
+      </ul>
+    </aside>
+  </main>
+</div>
+<div id="overlay"><div id="card">
+  <h2 id="endTitle"></h2><p id="endText"></p>
+  <button class="btn primary" id="againBtn">Play again</button>
+</div></div>
+<script>
+"use strict";
+const ROUNDS = [
+  { word: "LETTER", echo: "T", decoys: ["A", "S"], clue: "It travels in an envelope — or stands in the alphabet." },
+  { word: "COFFEE", echo: "F", decoys: ["T", "A"], clue: "Morning fuel brewed from beans." },
+  { word: "PUZZLE", echo: "Z", decoys: ["M", "A"], clue: "It teases your brain until the pieces click." },
+  { word: "HAPPY", echo: "P", decoys: ["S", "E"], clue: "The feeling when the answer finally fits." },
+  { word: "KITTEN", echo: "T", decoys: ["A", "S"], clue: "A tiny cat with oversized curiosity." }
+];
+const DEMO = new URLSearchParams(location.search).has("demo");
+let round = 0, score = 0, timeLeft = 120, tiles = [], picked = [], over = false, timer = null, demoTimers = [];
+
+const $ = id => document.getElementById(id);
+function shuffled(a) { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
+function buildTiles(r) {
+  const letters = [];
+  let echoPlaced = false;
+  for (const ch of r.word) {
+    if (ch === r.echo) {
+      if (echoPlaced) continue;
+      echoPlaced = true;
+    }
+    letters.push(ch);
+  }
+  return shuffled([...letters, ...r.decoys]).map(ch => ({ ch, echo: ch === r.echo }));
+}
+function currentWord() { return picked.map(i => tiles[i].ch).join(""); }
+function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || ""; }
+function render() {
+  const r = ROUNDS[round];
+  $("round").textContent = Math.min(round + 1, ROUNDS.length) + "/5";
+  $("score").textContent = score;
+  $("time").textContent = Math.max(0, Math.ceil(timeLeft));
+  $("clueText").textContent = r.clue;
+  const slots = $("slots"); slots.innerHTML = "";
+  for (let i = 0; i < r.word.length; i++) {
+    const d = document.createElement("div");
+    d.className = "slot" + (picked[i] !== undefined ? " filled" : "");
+    d.textContent = picked[i] !== undefined ? tiles[picked[i]].ch : "";
+    slots.appendChild(d);
+  }
+  const box = $("tiles"); box.innerHTML = "";
+  tiles.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (t.echo ? " echo" : "") + (picked.includes(i) && !t.echo ? " used" : picked.includes(i) ? " used" : "");
+    b.textContent = t.ch;
+    b.onclick = () => pick(i);
+    box.appendChild(b);
+  });
+}
+function pick(i) {
+  if (over) return;
+  const t = tiles[i];
+  if (picked.length >= ROUNDS[round].word.length) return;
+  if (!t.echo && picked.includes(i)) return;
+  picked.push(i);
+  setMsg("");
+  render();
+}
+function backspace() { picked.pop(); render(); }
+function clearPick() { picked = []; setMsg(""); render(); }
+function hint() {
+  if (over) return;
+  const word = ROUNDS[round].word;
+  const at = picked.length;
+  if (at >= word.length) { setMsg("Your word is full — submit it or clear a letter.", "bad"); return; }
+  const need = word[at];
+  const idx = tiles.findIndex((t, i) => t.ch === need && (t.echo || !picked.includes(i)));
+  if (idx >= 0) { score = Math.max(0, score - 15); picked.push(idx); setMsg("Hint placed the next letter for you.", ""); render(); }
+}
+function submit() {
+  if (over) return;
+  const r = ROUNDS[round];
+  if (picked.length < r.word.length) { setMsg("Fill every slot first — remember the echo tile can be clicked twice.", "bad"); return; }
+  if (currentWord() === r.word) {
+    score += 100;
+    setMsg("Correct! " + r.word + " unlocks the next round.", "good");
+    round++;
+    if (round >= ROUNDS.length) { endGame(true); return; }
+    tiles = buildTiles(ROUNDS[round]); picked = [];
+    render();
+  } else {
+    score = Math.max(0, score - 10);
+    setMsg("Not quite. Check the clue — and whether the golden echo letter needs a second click.", "bad");
+    $("board").classList.remove("shake"); void $("board").offsetWidth; $("board").classList.add("shake");
+    render();
+  }
+}
+function endGame(won) {
+  over = true;
+  clearInterval(timer);
+  if (won) score += Math.ceil(timeLeft) * 2;
+  $("endTitle").textContent = won ? "Vault Open!" : "Time Up";
+  $("endText").textContent = won
+    ? "You solved all 5 echo words. Final score: " + score + " (including your time bonus)."
+    : "The clock beat you on round " + (round + 1) + ". Final score: " + score + ".";
+  $("overlay").classList.add("show");
+  render();
+}
+function start() {
+  round = 0; score = 0; timeLeft = 120; over = false;
+  tiles = buildTiles(ROUNDS[0]); picked = [];
+  $("overlay").classList.remove("show");
+  setMsg("Round 1: find the doubled letter and echo it.");
+  clearInterval(timer);
+  timer = setInterval(() => { timeLeft -= 0.25; if (timeLeft <= 0) endGame(false); else render(); }, 250);
+  demoTimers.forEach(clearTimeout); demoTimers = [];
+  if (DEMO) scheduleDemo();
+  render();
+}
+function scheduleDemo() {
+  const solve = (delay) => demoTimers.push(setTimeout(() => {
+    if (over) return;
+    const word = ROUNDS[round].word;
+    const used = new Set();
+    const seq = [...word].map(ch => {
+      const idx = tiles.findIndex((t, i) => t.ch === ch && (t.echo || !used.has(i)));
+      if (idx >= 0 && !tiles[idx].echo) used.add(idx);
+      return idx;
+    });
+    seq.forEach((idx, k) => demoTimers.push(setTimeout(() => pick(idx), 350 * (k + 1))));
+    demoTimers.push(setTimeout(submit, 350 * (seq.length + 1)));
+    if (round < ROUNDS.length - 1) solve(350 * (seq.length + 2) + 900);
+  }, delay));
+  solve(900);
+}
+$("submitBtn").onclick = submit;
+$("backBtn").onclick = backspace;
+$("clearBtn").onclick = clearPick;
+$("hintBtn").onclick = hint;
+$("againBtn").onclick = start;
+addEventListener("keydown", e => {
+  if (over) return;
+  if (e.key === "Backspace") { e.preventDefault(); backspace(); }
+  else if (e.key === "Enter") submit();
+  else if (/^[a-zA-Z]$/.test(e.key)) {
+    const ch = e.key.toUpperCase();
+    const idx = tiles.findIndex((t, i) => t.ch === ch && (t.echo || !picked.includes(i)));
+    if (idx >= 0) pick(idx);
+  }
+});
+start();
+</script>
+</body>
+</html>
